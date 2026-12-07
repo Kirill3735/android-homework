@@ -1,0 +1,13 @@
+package com.example.serversimulator.model
+
+enum class ServerSort(val label: String) {
+    ID_DESC("Сначала новые"),
+    TEMP_DESC("Горячие"),
+    CPU_DESC("Высокий CPU"),
+    NAME_ASC("По имени"),
+}
+
+data class CachedWeather(
+    val temperature: Int,
+    val updatedAtMillis: Long,
+)
