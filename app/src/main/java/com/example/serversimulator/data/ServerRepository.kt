@@ -1,78 +1,44 @@
 package com.example.serversimulator.data
 
-import android.util.Log
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.example.serversimulator.data.network.WeatherApi
-import com.example.serversimulator.data.network.retryIO
+import com.example.serversimulator.model.CachedWeather
 import com.example.serversimulator.model.DataCenter
 import com.example.serversimulator.model.Server
-import java.io.IOException
-import kotlin.math.roundToInt
-import kotlinx.serialization.SerializationException
-import retrofit2.HttpException
+import com.example.serversimulator.model.ServerSort
+import com.example.serversimulator.model.ServerStatus
+import kotlinx.coroutines.flow.Flow
 
-private const val LOG_TAG = "ServerRepository"
-class ServerRepository(private val api: WeatherApi) {
+interface ServerRepository {
+    fun observeServers(
+        status: ServerStatus?,
+        onlyPinned: Boolean,
+        sort: ServerSort,
+    ): Flow<List<Server>>
 
-    var servers by mutableStateOf(startServers())
-        private set
+    fun observeServer(id: Int): Flow<Server?>
 
-    private var nextId = servers.maxOf { it.id } + 1
+    fun observeTransferTarget(excludeId: Int, dataCenter: DataCenter): Flow<Server?>
 
-    fun server(id: Int): Server? = servers.find { it.id == id }
+    fun observeWeather(dataCenter: DataCenter): Flow<CachedWeather?>
 
-    fun add() {
-        servers = listOf(Server(id = nextId++)) + servers
-    }
+    suspend fun add()
 
-    fun remove(id: Int) {
-        servers = servers.filterNot { it.id == id }
-    }
+    suspend fun remove(id: Int)
 
-    fun rename(id: Int, name: String) = update(id) { it.rename(name) }
+    suspend fun rename(id: Int, name: String)
 
-    fun start(id: Int) = update(id) { it.start() }
+    suspend fun start(id: Int)
 
-    fun addLoad(id: Int) = update(id) { it.addLoad() }
+    suspend fun addLoad(id: Int)
 
-    fun coolDown(id: Int, airTemp: Int?) = update(id) { it.coolDown(airTemp) }
+    suspend fun coolDown(id: Int, airTemp: Int?)
 
-    fun updateVersion(id: Int) = update(id) { it.updateVersion() }
+    suspend fun updateVersion(id: Int)
 
-    fun reset(id: Int) = update(id) { it.reset() }
+    suspend fun togglePinned(id: Int)
 
-    suspend fun airTemperature(dataCenter: DataCenter): Int = try {
-        retryIO { api.currentWeather(dataCenter.latitude, dataCenter.longitude) }
-            .current.temperature.roundToInt()
-    } catch (e: IOException) {
-        throw WeatherLoadException(e)
-    } catch (e: HttpException) {
-        throw WeatherLoadException(e)
-    } catch (e: SerializationException) {
-        Log.e(LOG_TAG, "Ответ сервиса погоды не совпал с DTO", e)
-        throw WeatherLoadException(e)
-    }
+    suspend fun reset(id: Int)
 
-    private fun update(id: Int, transform: (Server) -> Server) {
-        servers = servers.map { if (it.id == id) transform(it) else it }
-    }
-}
-fun startServers(): List<Server> {
-    val scenarios: List<(Server) -> Server> = listOf(
-        { it },
-        { it.start() },
-        { it.start().addLoad() },
-        { it.start().addLoad().addLoad() },
-        { it.start().addLoad().addLoad().addLoad() },
-        { it.start().addLoad().addLoad().addLoad().coolDown() },
-        { it.start().addLoad().addLoad().addLoad().coolDown().coolDown() },
-        { it.start().updateVersion() },
-        { it.start().updateVersion().updateVersion() },
-        { it.start().updateVersion().updateVersion().updateVersion() },
-        { it.start().addLoad().addLoad().coolDown() },
-        { it }
-    )
-    return scenarios.mapIndexed { index, scenario -> scenario(Server(id = index + 1)) }
+    suspend fun transferLoad(fromId: Int, toId: Int): Boolean
+
+    suspend fun refreshWeather(dataCenter: DataCenter)
 }

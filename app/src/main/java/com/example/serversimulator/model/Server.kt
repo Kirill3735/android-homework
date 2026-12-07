@@ -1,12 +1,12 @@
 package com.example.serversimulator.model
 
-
 enum class ServerStatus(val label: String) {
     OFFLINE("Остановлен"),
     RUNNING("Работает"),
     OVERLOADED("Перегрузка"),
     CRASHED("Авария (Сбой)")
 }
+
 data class Server(
     val id: Int,
     val name: String = ServerRules.defaultName(id),
@@ -14,7 +14,8 @@ data class Server(
     val cpuLoad: Int = ServerRules.OFFLINE_CPU,
     val temperature: Int = ServerRules.AMBIENT_TEMP,
     val version: Int = ServerRules.INITIAL_VERSION,
-    val dataCenter: DataCenter = DataCenter.forId(id)
+    val dataCenter: DataCenter = DataCenter.forId(id),
+    val isPinned: Boolean = false,
 ) {
     init {
         require(ServerRules.isValidName(name)) { "Имя сервера не может быть пустым" }
@@ -25,7 +26,6 @@ data class Server(
             "Температура вне допустимых пределов: $temperature"
         }
         when (status) {
-            // Остановленный и аварийно остановленный сервер не нагружен
             ServerStatus.OFFLINE, ServerStatus.CRASHED ->
                 require(cpuLoad == ServerRules.OFFLINE_CPU) {
                     "Остановленный сервер не может иметь загрузку CPU: $cpuLoad"
@@ -48,28 +48,36 @@ data class Server(
 
     val canRename: Boolean
         get() = status != ServerStatus.CRASHED
+
     val canStart: Boolean
         get() = status == ServerStatus.OFFLINE &&
-                temperature < ServerRules.MAX_START_TEMP
+            temperature < ServerRules.MAX_START_TEMP
 
     val isTooHotToStart: Boolean
         get() = status == ServerStatus.OFFLINE &&
-                temperature >= ServerRules.MAX_START_TEMP
+            temperature >= ServerRules.MAX_START_TEMP
 
     val canAddLoad: Boolean
         get() = status == ServerStatus.RUNNING || status == ServerStatus.OVERLOADED
+
     val canCoolDown: Boolean
         get() = when (status) {
             ServerStatus.OFFLINE -> temperature > ServerRules.AMBIENT_TEMP
             ServerStatus.RUNNING, ServerStatus.OVERLOADED ->
                 cpuLoad > ServerRules.MIN_RUNNING_CPU ||
-                        temperature > ServerRules.MIN_RUNNING_TEMP
+                    temperature > ServerRules.MIN_RUNNING_TEMP
             ServerStatus.CRASHED -> true
         }
+
     val canUpdateVersion: Boolean
         get() = status == ServerStatus.RUNNING &&
-                cpuLoad <= ServerRules.MAX_UPDATE_CPU &&
-                temperature <= ServerRules.MAX_UPDATE_TEMP
+            cpuLoad <= ServerRules.MAX_UPDATE_CPU &&
+            temperature <= ServerRules.MAX_UPDATE_TEMP
+
+    val canTransferLoad: Boolean
+        get() = (status == ServerStatus.RUNNING || status == ServerStatus.OVERLOADED) &&
+            cpuLoad > ServerRules.MIN_RUNNING_CPU
+
     fun rename(newName: String): Server =
         if (canRename && ServerRules.isValidName(newName)) copy(name = newName) else this
 
@@ -89,6 +97,17 @@ data class Server(
             temp = (temperature + ServerRules.LOAD_TEMP_STEP).coerceAtMost(ServerRules.MAX_TEMP)
         )
     }
+
+    fun unloadForTransfer(): Server {
+        if (!canTransferLoad) return this
+        return withLoad(
+            cpu = (cpuLoad - ServerRules.LOAD_CPU_STEP)
+                .coerceAtLeast(ServerRules.MIN_RUNNING_CPU),
+            temp = (temperature - ServerRules.TRANSFER_TEMP_STEP)
+                .coerceAtLeast(ServerRules.MIN_RUNNING_TEMP)
+        )
+    }
+
     fun coolDown(airTemp: Int? = null): Server {
         if (!canCoolDown) return this
         val tempStep = ServerRules.coolTempStep(airTemp)
@@ -116,7 +135,16 @@ data class Server(
             temp = temperature + ServerRules.UPDATE_TEMP_STEP
         ).copy(version = version + 1)
     }
-    fun reset(): Server = Server(id = id, name = name, dataCenter = dataCenter)
+
+    fun togglePinned(): Server = copy(isPinned = !isPinned)
+
+    fun reset(): Server = Server(
+        id = id,
+        name = name,
+        dataCenter = dataCenter,
+        isPinned = isPinned,
+    )
+
     private fun withLoad(cpu: Int, temp: Int): Server {
         val newStatus = statusFor(cpu, temp)
         val newCpu = if (newStatus == ServerStatus.CRASHED) ServerRules.OFFLINE_CPU else cpu
@@ -125,9 +153,9 @@ data class Server(
 
     private fun statusFor(cpu: Int, temp: Int): ServerStatus = when {
         cpu >= ServerRules.CRASH_CPU_THRESHOLD ||
-                temp >= ServerRules.CRASH_TEMP_THRESHOLD -> ServerStatus.CRASHED
+            temp >= ServerRules.CRASH_TEMP_THRESHOLD -> ServerStatus.CRASHED
         cpu >= ServerRules.OVERLOAD_CPU_THRESHOLD ||
-                temp >= ServerRules.OVERLOAD_TEMP_THRESHOLD -> ServerStatus.OVERLOADED
+            temp >= ServerRules.OVERLOAD_TEMP_THRESHOLD -> ServerStatus.OVERLOADED
         else -> ServerStatus.RUNNING
     }
 }

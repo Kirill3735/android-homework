@@ -1,4 +1,5 @@
 package com.example.serversimulator.model
+
 object ServerRules {
     const val NAME_PREFIX = "Backend-"
     const val NAME_NUMBER_WIDTH = 2
@@ -29,6 +30,7 @@ object ServerRules {
     const val COOL_TEMP_STEP = 20
     const val UPDATE_CPU_STEP = 15
     const val UPDATE_TEMP_STEP = 10
+    const val TRANSFER_TEMP_STEP = 10
 
     // Условия обновления ПО
     const val MAX_UPDATE_CPU = 60
