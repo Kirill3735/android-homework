@@ -25,32 +25,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.viewmodel.compose.viewModel
 
 private val IMAGE_HEIGHT = 140.dp
 private const val IMAGE_ALPHA_OFFLINE = 0.4f
-@Composable
-fun ServerRoute(
-    serverId: Int,
-    repo: ServerRepository,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
-) {
-    val viewModel = viewModel { ServerViewModel(serverId, repo) }
-    ServerScreen(
-        state = viewModel.uiState,
-        onNameChange = viewModel::onRename,
-        onStart = viewModel::onStart,
-        onAddLoad = viewModel::onAddLoad,
-        onCoolDown = viewModel::onCoolDown,
-        onUpdateVersion = viewModel::onUpdateVersion,
-        onReset = viewModel::onReset,
-        onBack = onBack,
-        modifier = modifier,
-        contentPadding = contentPadding
-    )
-}
 
 @Composable
 fun ServerScreen(
@@ -71,6 +48,8 @@ fun ServerScreen(
     } else {
         ServerDetails(
             server = server,
+            nameDraft = state.nameDraft,
+            isNameValid = state.isNameValid,
             onNameChange = onNameChange,
             onStart = onStart,
             onAddLoad = onAddLoad,
@@ -110,6 +89,8 @@ private fun ServerNotFound(
 @Composable
 private fun ServerDetails(
     server: Server,
+    nameDraft: String,
+    isNameValid: Boolean,
     onNameChange: (String) -> Unit,
     onStart: () -> Unit,
     onAddLoad: () -> Unit,
@@ -120,7 +101,6 @@ private fun ServerDetails(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp)
 ) {
-
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -147,11 +127,15 @@ private fun ServerDetails(
             Text(text = "Сервер: ${server.name}", fontSize = 22.sp)
 
             TextField(
-                value = server.name,
+                value = nameDraft,
                 onValueChange = onNameChange,
                 label = { Text("Имя сервера") },
                 singleLine = true,
                 enabled = server.canRename,
+                isError = !isNameValid,
+                supportingText = {
+                    if (!isNameValid) Text("Имя не может быть пустым")
+                },
                 modifier = Modifier.fillMaxWidth()
             )
 

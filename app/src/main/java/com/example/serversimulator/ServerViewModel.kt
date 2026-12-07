@@ -1,20 +1,32 @@
 package com.example.serversimulator
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 
 data class ServerUiState(
-    val server: Server?
-)
+    val server: Server?,
+    val nameDraft: String = server?.name.orEmpty()
+) {
+    val isNameValid: Boolean
+        get() = ServerRules.isValidName(nameDraft)
+}
 
 class ServerViewModel(
     private val serverId: Int,
     private val repo: ServerRepository
 ) : ViewModel() {
 
-    val uiState: ServerUiState
-        get() = ServerUiState(server = repo.server(serverId))
+    private var nameDraft by mutableStateOf(repo.server(serverId)?.name.orEmpty())
 
-    fun onRename(name: String) = repo.rename(serverId, name)
+    val uiState: ServerUiState
+        get() = ServerUiState(server = repo.server(serverId), nameDraft = nameDraft)
+
+    fun onRename(name: String) {
+        nameDraft = name
+        repo.rename(serverId, name)
+    }
 
     fun onStart() = repo.start(serverId)
 
@@ -24,5 +36,8 @@ class ServerViewModel(
 
     fun onUpdateVersion() = repo.updateVersion(serverId)
 
-    fun onReset() = repo.reset(serverId)
+    fun onReset() {
+        repo.reset(serverId)
+        nameDraft = repo.server(serverId)?.name.orEmpty()
+    }
 }

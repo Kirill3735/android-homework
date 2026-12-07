@@ -1,5 +1,4 @@
 package com.example.serversimulator
-
 object ServerRules {
     const val NAME_PREFIX = "Backend-"
     const val NAME_NUMBER_WIDTH = 2
@@ -40,6 +39,8 @@ object ServerRules {
     const val OVERLOAD_TEMP_THRESHOLD = 70
     const val CRASH_CPU_THRESHOLD = 100
     const val CRASH_TEMP_THRESHOLD = 90
+
+    fun isValidName(name: String): Boolean = name.isNotBlank()
 
     fun defaultName(id: Int): String =
         NAME_PREFIX + id.toString().padStart(NAME_NUMBER_WIDTH, '0')

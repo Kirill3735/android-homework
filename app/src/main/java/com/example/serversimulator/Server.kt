@@ -15,10 +15,40 @@ data class Server(
     val temperature: Int = ServerRules.AMBIENT_TEMP,
     val version: Int = ServerRules.INITIAL_VERSION
 ) {
+    // Невозможные состояния создать нельзя: ни конструктором, ни copy()
+    init {
+        require(ServerRules.isValidName(name)) { "Имя сервера не может быть пустым" }
+        require(cpuLoad in ServerRules.OFFLINE_CPU..ServerRules.MAX_CPU) {
+            "Загрузка CPU вне допустимых пределов: $cpuLoad"
+        }
+        require(temperature in ServerRules.AMBIENT_TEMP..ServerRules.MAX_TEMP) {
+            "Температура вне допустимых пределов: $temperature"
+        }
+        when (status) {
+            // Остановленный и аварийно остановленный сервер не нагружен
+            ServerStatus.OFFLINE, ServerStatus.CRASHED ->
+                require(cpuLoad == ServerRules.OFFLINE_CPU) {
+                    "Остановленный сервер не может иметь загрузку CPU: $cpuLoad"
+                }
+            ServerStatus.RUNNING, ServerStatus.OVERLOADED -> {
+                require(cpuLoad >= ServerRules.MIN_RUNNING_CPU) {
+                    "У работающего сервера загрузка CPU не ниже ${ServerRules.MIN_RUNNING_CPU}"
+                }
+                require(status == statusFor(cpuLoad, temperature)) {
+                    "Состояние $status не соответствует CPU $cpuLoad и температуре $temperature"
+                }
+            }
+        }
+        if (status != ServerStatus.OFFLINE) {
+            require(temperature >= ServerRules.MIN_RUNNING_TEMP) {
+                "У включённого сервера температура не ниже ${ServerRules.MIN_RUNNING_TEMP}"
+            }
+        }
+    }
+
     val canRename: Boolean
         get() = status != ServerStatus.CRASHED
 
-   // После аварии сервер остаётся горячим и не запускается, пока не остынет.
     val canStart: Boolean
         get() = status == ServerStatus.OFFLINE &&
                 temperature < ServerRules.MAX_START_TEMP
@@ -45,11 +75,10 @@ data class Server(
                 temperature <= ServerRules.MAX_UPDATE_TEMP
 
     fun rename(newName: String): Server =
-        if (canRename) copy(name = newName) else this
+        if (canRename && ServerRules.isValidName(newName)) copy(name = newName) else this
 
     fun start(): Server {
         if (!canStart) return this
-        // Горячий сервер не охлаждается сам при запуске
         return copy(
             status = ServerStatus.RUNNING,
             cpuLoad = ServerRules.START_CPU,
@@ -68,6 +97,7 @@ data class Server(
     fun coolDown(): Server {
         if (!canCoolDown) return this
         return when (status) {
+            // Авария -> остановлен, но температура остаётся высокой
             ServerStatus.CRASHED -> copy(
                 status = ServerStatus.OFFLINE,
                 cpuLoad = ServerRules.OFFLINE_CPU,
@@ -96,8 +126,12 @@ data class Server(
 
     fun reset(): Server = Server(id = id, name = name)
 
-    private fun withLoad(cpu: Int, temp: Int): Server =
-        copy(status = statusFor(cpu, temp), cpuLoad = cpu, temperature = temp)
+    // Общий путь для действий, меняющих нагрузку: статус всегда пересчитывается
+    private fun withLoad(cpu: Int, temp: Int): Server {
+        val newStatus = statusFor(cpu, temp)
+        val newCpu = if (newStatus == ServerStatus.CRASHED) ServerRules.OFFLINE_CPU else cpu
+        return copy(status = newStatus, cpuLoad = newCpu, temperature = temp)
+    }
 
     private fun statusFor(cpu: Int, temp: Int): ServerStatus = when {
         cpu >= ServerRules.CRASH_CPU_THRESHOLD ||
