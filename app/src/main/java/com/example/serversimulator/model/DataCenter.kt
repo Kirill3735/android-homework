@@ -1,6 +1,4 @@
-package com.example.serversimulator
-
-//Где стоит сервер. Координаты нужны, чтобы узнать погоду у дата-центра
+package com.example.serversimulator.model
 enum class DataCenter(val city: String, val latitude: Double, val longitude: Double) {
     VLADIVOSTOK("Владивосток", 43.12, 131.89),
     MOSCOW("Москва", 55.75, 37.62),

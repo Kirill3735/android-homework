@@ -1,10 +1,9 @@
-package com.example.serversimulator
+package com.example.serversimulator.data.network
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import retrofit2.http.GET
 import retrofit2.http.Query
-
 interface WeatherApi {
     @GET("v1/forecast?current=temperature_2m")
     suspend fun currentWeather(

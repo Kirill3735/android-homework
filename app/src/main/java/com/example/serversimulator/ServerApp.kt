@@ -3,19 +3,18 @@ package com.example.serversimulator
 import android.app.Application
 import android.content.pm.ApplicationInfo
 import android.util.Log
+import com.example.serversimulator.data.ServerRepository
+import com.example.serversimulator.data.network.NetworkConfig
+import com.example.serversimulator.data.network.WeatherApi
+import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
-import java.util.concurrent.TimeUnit
 
 private const val HTTP_LOG_TAG = "ServerHttp"
-
-// Флаги для проверки работы с сетью. В обычной работе оба выключены
-private const val SIMULATE_SLOW_NETWORK = false
-private const val SIMULATE_SERVER_ERROR = false
 
 class ServerApp : Application() {
 
@@ -28,6 +27,7 @@ class ServerApp : Application() {
         OkHttpClient.Builder()
             .callTimeout(NetworkConfig.CALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             .apply {
+                // Лог запросов только в отладочной сборке
                 if (isDebuggable) {
                     addInterceptor(
                         HttpLoggingInterceptor { Log.d(HTTP_LOG_TAG, it) }.apply {
@@ -35,8 +35,6 @@ class ServerApp : Application() {
                         }
                     )
                 }
-                if (SIMULATE_SLOW_NETWORK) addInterceptor(slowNetwork)
-                if (SIMULATE_SERVER_ERROR) addInterceptor(fakeServerError)
             }
             .build()
     }
