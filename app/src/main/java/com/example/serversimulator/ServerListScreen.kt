@@ -22,25 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.viewmodel.compose.viewModel
-
-@Composable
-fun ServerListRoute(
-    repo: ServerRepository,
-    onOpenServer: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(0.dp)
-) {
-    val viewModel = viewModel { ServerListViewModel(repo) }
-    ServerListScreen(
-        state = viewModel.uiState,
-        onAdd = viewModel::onAdd,
-        onDelete = viewModel::onDelete,
-        onOpenServer = onOpenServer,
-        modifier = modifier,
-        contentPadding = contentPadding
-    )
-}
 
 @Composable
 fun ServerListScreen(
@@ -146,7 +127,7 @@ fun ServerListScreenPreview() {
                     Server(id = 1),
                     Server(id = 2, status = ServerStatus.RUNNING, cpuLoad = 20, temperature = 40),
                     Server(id = 3, status = ServerStatus.OVERLOADED, cpuLoad = 80, temperature = 80),
-                    Server(id = 4, status = ServerStatus.CRASHED, cpuLoad = 100, temperature = 100),
+                    Server(id = 4, status = ServerStatus.CRASHED, cpuLoad = 0, temperature = 100),
                     Server(id = 5, temperature = 75)
                 )
             ),
