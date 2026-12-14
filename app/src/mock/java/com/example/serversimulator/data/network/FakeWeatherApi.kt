@@ -51,5 +51,10 @@ class FakeWeatherApi @Inject constructor(
     }
 
     private fun mockTemperatureFor(latitude: Double): Double =
-        if (latitude > 55.0) -4.0 else 16.0
+        when {
+            latitude > 60.0 -> -4.0
+            latitude > 55.5 -> 5.4
+            latitude > 55.0 -> 5.0
+            else -> 16.0
+        }
 }

@@ -2,6 +2,7 @@ package com.example.serversimulator.data
 
 import android.util.Log
 import androidx.room3.withWriteTransaction
+import com.example.serversimulator.data.db.ServerDao
 import com.example.serversimulator.data.db.ServerDatabase
 import com.example.serversimulator.data.db.ServerEntity
 import com.example.serversimulator.data.db.WeatherCacheEntity
@@ -16,12 +17,9 @@ import com.example.serversimulator.model.ServerStatus
 import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
-import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import retrofit2.HttpException
 
@@ -31,20 +29,8 @@ private const val LOG_TAG = "RoomServerRepository"
 class RoomServerRepository @Inject constructor(
     private val api: WeatherApi,
     private val db: ServerDatabase,
-    private val scope: CoroutineScope,
+    private val dao: ServerDao,
 ) : ServerRepository {
-
-    private val dao = db.serverDao()
-
-    init {
-        scope.launch {
-            db.withWriteTransaction {
-                if (dao.countServers() == 0) {
-                    dao.insertServers(startServerEntities())
-                }
-            }
-        }
-    }
 
     override fun observeServers(
         status: ServerStatus?,
@@ -65,9 +51,10 @@ class RoomServerRepository @Inject constructor(
 
     override suspend fun add() {
         db.withWriteTransaction {
-            val nextNumber = dao.countServers() + 1
-            val newServer = Server(id = nextNumber)
-            dao.upsertServer(newServer.toEntity(id = 0))
+            val id = dao.insertServer(Server(id = 0).toEntity()).toInt()
+            var number = id
+            while (dao.nameTaken(ServerRules.defaultName(number), id)) number++
+            dao.upsertServer(Server(id = id, name = ServerRules.defaultName(number)).toEntity())
         }
     }
 
@@ -81,7 +68,7 @@ class RoomServerRepository @Inject constructor(
 
     override suspend fun addLoad(id: Int) = update(id) { it.addLoad() }
 
-    override suspend fun coolDown(id: Int, airTemp: Int?) = update(id) { it.coolDown(airTemp) }
+    override suspend fun coolDown(id: Int, airTemp: Double?) = update(id) { it.coolDown(airTemp) }
 
     override suspend fun updateVersion(id: Int) = update(id) { it.updateVersion() }
 
@@ -94,10 +81,8 @@ class RoomServerRepository @Inject constructor(
         return db.withWriteTransaction {
             val source = dao.serverById(fromId)?.toModel() ?: return@withWriteTransaction false
             val target = dao.serverById(toId)?.toModel() ?: return@withWriteTransaction false
-            if (!source.canTransferLoad || !target.canAddLoad) return@withWriteTransaction false
-
-            val updatedSource = source.unloadForTransfer()
-            val updatedTarget = target.addLoad()
+            val (updatedSource, updatedTarget) = source.transferLoadTo(target)
+                ?: return@withWriteTransaction false
 
             dao.upsertServer(updatedSource.toEntity())
             dao.upsertServer(updatedTarget.toEntity())
@@ -108,7 +93,7 @@ class RoomServerRepository @Inject constructor(
     override suspend fun refreshWeather(dataCenter: DataCenter) {
         val temp = try {
             retryIO { api.currentWeather(dataCenter.latitude, dataCenter.longitude) }
-                .current.temperature.roundToInt()
+                .current.temperature
         } catch (e: CancellationException) {
             throw e
         } catch (e: IOException) {
@@ -167,7 +152,7 @@ private fun WeatherCacheEntity.toModel(): CachedWeather = CachedWeather(
     updatedAtMillis = updatedAtMillis,
 )
 
-fun startServerEntities(): List<ServerEntity> {
+internal fun startServerEntities(): List<ServerEntity> {
     val scenarios: List<(Server) -> Server> = listOf(
         { it },
         { it.start() },

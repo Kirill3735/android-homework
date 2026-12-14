@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 data class WeatherUiState(
-    val cachedTemperature: Int? = null,
+    val cachedTemperature: Double? = null,
     val lastUpdatedLabel: String? = null,
     val isLoading: Boolean = false,
     val isStale: Boolean = false,

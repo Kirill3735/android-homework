@@ -20,6 +20,6 @@ data class ServerEntity(
 @Entity(tableName = "weather_cache")
 data class WeatherCacheEntity(
     @PrimaryKey val dataCenter: String,
-    val temperature: Int,
+    val temperature: Double,
     val updatedAtMillis: Long,
 )

@@ -8,6 +8,6 @@ enum class ServerSort(val label: String) {
 }
 
 data class CachedWeather(
-    val temperature: Int,
+    val temperature: Double,
     val updatedAtMillis: Long,
 )

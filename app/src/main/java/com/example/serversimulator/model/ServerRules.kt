@@ -8,7 +8,6 @@ object ServerRules {
     // Температуры и нагрузка в исходном и остановленном состоянии
     const val AMBIENT_TEMP = 30
     const val OFFLINE_CPU = 0
-    const val POST_CRASH_TEMP = 75
 
     // Запуск
     const val MAX_START_TEMP = 70
@@ -48,10 +47,10 @@ object ServerRules {
 
     const val AIR_TEMP_MAX_AGE_MINUTES = 15
 
-    fun isFreeCooling(airTemp: Int?): Boolean =
+    fun isFreeCooling(airTemp: Double?): Boolean =
         airTemp != null && airTemp <= FREE_COOLING_MAX_AIR_TEMP
 
-    fun coolTempStep(airTemp: Int?): Int =
+    fun coolTempStep(airTemp: Double?): Int =
         if (isFreeCooling(airTemp)) COOL_TEMP_STEP + FREE_COOLING_BONUS else COOL_TEMP_STEP
 
     fun isValidName(name: String): Boolean = name.isNotBlank()

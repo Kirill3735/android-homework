@@ -30,7 +30,7 @@ interface ServerRepository {
 
     suspend fun addLoad(id: Int)
 
-    suspend fun coolDown(id: Int, airTemp: Int?)
+    suspend fun coolDown(id: Int, airTemp: Double?)
 
     suspend fun updateVersion(id: Int)
 

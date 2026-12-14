@@ -1,6 +1,7 @@
 package com.example.serversimulator.di
 
 import android.content.Context
+import com.example.serversimulator.data.db.ServerDao
 import com.example.serversimulator.data.db.ServerDatabase
 import com.example.serversimulator.data.db.buildServerDatabase
 import dagger.Module
@@ -18,4 +19,8 @@ object DatabaseModule {
     @Singleton
     fun database(@ApplicationContext context: Context): ServerDatabase =
         buildServerDatabase(context)
+
+    @Provides
+    @Singleton
+    fun serverDao(database: ServerDatabase): ServerDao = database.serverDao()
 }

@@ -98,24 +98,29 @@ data class Server(
         )
     }
 
-    fun unloadForTransfer(): Server {
-        if (!canTransferLoad) return this
-        return withLoad(
-            cpu = (cpuLoad - ServerRules.LOAD_CPU_STEP)
-                .coerceAtLeast(ServerRules.MIN_RUNNING_CPU),
+    fun transferLoadTo(target: Server): Pair<Server, Server>? {
+        if (!canTransferLoad || target.id == id || target.status != ServerStatus.RUNNING) return null
+        val amount = minOf(ServerRules.LOAD_CPU_STEP, cpuLoad - ServerRules.MIN_RUNNING_CPU)
+        val sourceAfter = withLoad(
+            cpu = cpuLoad - amount,
             temp = (temperature - ServerRules.TRANSFER_TEMP_STEP)
                 .coerceAtLeast(ServerRules.MIN_RUNNING_TEMP)
         )
+        val targetAfter = target.withLoad(
+            cpu = target.cpuLoad + amount,
+            temp = target.temperature + ServerRules.LOAD_TEMP_STEP
+        )
+        return sourceAfter to targetAfter
     }
 
-    fun coolDown(airTemp: Int? = null): Server {
+    fun coolDown(airTemp: Double? = null): Server {
         if (!canCoolDown) return this
         val tempStep = ServerRules.coolTempStep(airTemp)
         return when (status) {
             ServerStatus.CRASHED -> copy(
                 status = ServerStatus.OFFLINE,
                 cpuLoad = ServerRules.OFFLINE_CPU,
-                temperature = ServerRules.POST_CRASH_TEMP
+                temperature = (temperature - tempStep).coerceAtLeast(ServerRules.AMBIENT_TEMP)
             )
             ServerStatus.OFFLINE -> copy(
                 temperature = (temperature - tempStep).coerceAtLeast(ServerRules.AMBIENT_TEMP)

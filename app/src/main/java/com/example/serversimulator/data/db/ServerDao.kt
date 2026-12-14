@@ -43,14 +43,14 @@ interface ServerDao {
     )
     fun observeTransferTarget(excludeId: Int, dataCenter: String): Flow<ServerEntity?>
 
-    @Query("SELECT COUNT(*) FROM servers")
-    suspend fun countServers(): Int
+    @Query("SELECT EXISTS(SELECT 1 FROM servers WHERE name = :name AND id != :id)")
+    suspend fun nameTaken(name: String, id: Int): Boolean
 
     @Upsert
     suspend fun upsertServer(server: ServerEntity)
 
     @Insert
-    suspend fun insertServers(servers: List<ServerEntity>)
+    suspend fun insertServer(server: ServerEntity): Long
 
     @Query("DELETE FROM servers WHERE id = :id")
     suspend fun deleteServer(id: Int)

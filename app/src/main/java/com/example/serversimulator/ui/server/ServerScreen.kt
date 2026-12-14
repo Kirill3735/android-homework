@@ -400,7 +400,7 @@ fun ServerScreenContentPreview() = ServerScreenPreview(
         isLoaded = true,
         server = previewServer,
         nameDraft = previewServer.name,
-        weather = WeatherUiState(cachedTemperature = -3, lastUpdatedLabel = "07.12 12:00:00"),
+        weather = WeatherUiState(cachedTemperature = -3.0, lastUpdatedLabel = "07.12 12:00:00"),
     )
 )
 
@@ -412,7 +412,7 @@ fun ServerScreenOfflineCachePreview() = ServerScreenPreview(
         server = previewServer,
         nameDraft = previewServer.name,
         weather = WeatherUiState(
-            cachedTemperature = 14,
+            cachedTemperature = 14.0,
             lastUpdatedLabel = "07.12 11:30:00",
             hasError = true,
         ),
