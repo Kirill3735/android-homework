@@ -13,6 +13,16 @@ import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        android.util.Log.i("ServerSync", "started orientation=${resources.configuration.orientation}")
+    }
+
+    override fun onStop() {
+        android.util.Log.i("ServerSync", "stopped rotation=$isChangingConfigurations")
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

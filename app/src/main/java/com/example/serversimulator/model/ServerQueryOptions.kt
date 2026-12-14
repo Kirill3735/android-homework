@@ -11,3 +11,5 @@ data class CachedWeather(
     val temperature: Double,
     val updatedAtMillis: Long,
 )
+
+data class ServerSummary(val total: Int, val running: Int, val pinned: Int)

@@ -5,13 +5,21 @@ import com.example.serversimulator.model.DataCenter
 import com.example.serversimulator.model.Server
 import com.example.serversimulator.model.ServerSort
 import com.example.serversimulator.model.ServerStatus
+import com.example.serversimulator.model.ServerSummary
 import kotlinx.coroutines.flow.Flow
 
 interface ServerRepository {
+    fun checkExternalWrites()
+
+    fun observeSummary(): Flow<ServerSummary>
+
+    fun observeAllWeather(): Flow<Map<DataCenter, CachedWeather>>
+
     fun observeServers(
         status: ServerStatus?,
         onlyPinned: Boolean,
         sort: ServerSort,
+        search: String = "",
     ): Flow<List<Server>>
 
     fun observeServer(id: Int): Flow<Server?>

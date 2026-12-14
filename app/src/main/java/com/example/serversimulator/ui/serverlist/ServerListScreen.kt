@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -43,92 +44,99 @@ fun ServerListScreen(
     onSortChange: (ServerSort) -> Unit,
     onMockModeChange: (MockNetworkMode) -> Unit,
     onOpenServer: (Int) -> Unit,
+    onSearch: (String) -> Unit = {},
+    onRefresh: () -> Unit = {},
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
 ) {
-    Column(
+    LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(contentPadding)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (state.isTestMode) {
-            MockModeBar(
-                currentMode = state.mockMode,
-                onModeChange = onMockModeChange,
-            )
-        }
-
-        Text(
-            text = "Серверы: ${state.servers.size}",
-            style = MaterialTheme.typography.headlineSmall,
-        )
-
-        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
-            Text("Добавить сервер")
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
-                selected = state.selectedStatus == null,
-                onClick = { onFilterStatus(null) },
-                label = { Text("Все") },
-            )
-            ServerStatus.entries.forEach { status ->
-                FilterChip(
-                    selected = state.selectedStatus == status,
-                    onClick = {
-                        onFilterStatus(if (state.selectedStatus == status) null else status)
-                    },
-                    label = { Text(status.label) },
-                )
-            }
-            FilterChip(
-                selected = state.onlyPinned,
-                onClick = onToggleOnlyPinned,
-                label = { Text("★ Закреплённые") },
-            )
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            ServerSort.entries.forEach { sortOption ->
-                FilterChip(
-                    selected = state.sort == sortOption,
-                    onClick = { onSortChange(sortOption) },
-                    label = { Text(sortOption.label) },
-                )
-            }
-        }
-
-        if (state.servers.isEmpty()) {
-            Text("Список пуст по текущим фильтрам.")
-        } else {
-            LazyColumn(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                items(state.servers, key = { it.id }) { server ->
-                    ServerRow(
-                        server = server,
-                        onClick = { onOpenServer(server.id) },
-                        onTogglePinned = { onTogglePinned(server.id) },
-                        onDelete = { onDelete(server.id) },
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (state.isTestMode) {
+                    MockModeBar(
+                        currentMode = state.mockMode,
+                        onModeChange = onMockModeChange,
                     )
                 }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Погода · ${state.updated}", style = MaterialTheme.typography.bodyMedium)
+                        if (state.failed) Text("Нет свежих данных", color = ServerColors.Warning)
+                    }
+                    TextButton(onClick = onRefresh, enabled = !state.loading) {
+                        Text(if (state.loading) "Загрузка…" else "Обновить")
+                    }
+                }
+                OutlinedTextField(
+                    value = state.search, onValueChange = onSearch, singleLine = true,
+                    label = { Text("Поиск по имени") }, modifier = Modifier.fillMaxWidth()
+                )
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    FilterChip(
+                        selected = state.selectedStatus == null,
+                        onClick = { onFilterStatus(null) },
+                        label = { Text("Все") },
+                    )
+                    ServerStatus.entries.forEach { status ->
+                        FilterChip(
+                            selected = state.selectedStatus == status,
+                            onClick = {
+                                onFilterStatus(if (state.selectedStatus == status) null else status)
+                            },
+                            label = { Text(status.label) },
+                        )
+                    }
+                    FilterChip(
+                        selected = state.onlyPinned,
+                        onClick = onToggleOnlyPinned,
+                        label = { Text("★ Закреплённые") },
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    ServerSort.entries.forEach { sortOption ->
+                        FilterChip(
+                            selected = state.sort == sortOption,
+                            onClick = { onSortChange(sortOption) },
+                            label = { Text(sortOption.label) },
+                        )
+                    }
+                }
+
+                Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
+                    Text("Добавить сервер · найдено ${state.servers.size}")
+                }
             }
+        }
+        if (state.servers.isEmpty()) {
+            item { Text("Список пуст по текущим фильтрам.") }
+        }
+        items(state.servers, key = { it.id }) { server ->
+            ServerRow(
+                server = server,
+                air = state.air[server.dataCenter],
+                onClick = { onOpenServer(server.id) },
+                onTogglePinned = { onTogglePinned(server.id) },
+                onDelete = { onDelete(server.id) },
+            )
         }
     }
 }
@@ -139,6 +147,7 @@ fun ServerRow(
     onClick: () -> Unit,
     onTogglePinned: () -> Unit,
     onDelete: () -> Unit,
+    air: Double? = null,
     modifier: Modifier = Modifier,
 ) {
     Card(
@@ -160,7 +169,7 @@ fun ServerRow(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = "${server.status.label} · ${server.dataCenter.city}",
+                    text = "${server.status.label} · ${server.dataCenter.city}" + (air?.let { " · $it °C" } ?: ""),
                     color = ServerColors.labelFor(server.status),
                 )
                 Text(

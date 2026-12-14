@@ -19,6 +19,8 @@ import java.util.Date
 import java.util.Locale
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -70,6 +72,9 @@ class ServerViewModel @AssistedInject constructor(
         fun create(serverId: Int): ServerViewModel
     }
 
+    private val events = Channel<String>(Channel.BUFFERED)
+    val messages = events.receiveAsFlow()
+    private var renameJob: Job? = null
     private val nameDraft = MutableStateFlow<String?>(null)
     private val isWeatherLoading = MutableStateFlow(false)
     private val weatherError = MutableStateFlow(false)
@@ -132,48 +137,78 @@ class ServerViewModel @AssistedInject constructor(
     init {
         viewModelScope.launch {
             val server = serverFlow.filterNotNull().first()
-            if (nameDraft.value == null) nameDraft.value = server.name
             refreshWeather(server.dataCenter)
         }
     }
 
     fun onRename(name: String) {
         nameDraft.value = name
-        viewModelScope.launch { repo.rename(serverId, name) }
+        renameJob?.cancel()
+        if (!ServerRules.isValidName(name)) return
+        renameJob = viewModelScope.launch {
+            repo.rename(serverId, name)
+            serverFlow.first { it == null || it.name == name }
+            nameDraft.value = null
+            delay(500)
+            events.send("Имя сохранено")
+        }
     }
 
     fun onStart() {
-        viewModelScope.launch { repo.start(serverId) }
+        viewModelScope.launch {
+            repo.start(serverId)
+            events.send("Сервер запущен")
+        }
     }
 
     fun onAddLoad() {
-        viewModelScope.launch { repo.addLoad(serverId) }
+        viewModelScope.launch {
+            repo.addLoad(serverId)
+            events.send("Нагрузка увеличена")
+        }
     }
 
     fun onCoolDown() {
         val weather = uiState.value.weather
         val freshAirTemp = weather.cachedTemperature?.takeUnless { weather.isStale }
-        viewModelScope.launch { repo.coolDown(serverId, freshAirTemp) }
+        viewModelScope.launch {
+            repo.coolDown(serverId, freshAirTemp)
+            events.send("Сервер охлаждён")
+        }
     }
 
     fun onUpdateVersion() {
-        viewModelScope.launch { repo.updateVersion(serverId) }
+        viewModelScope.launch {
+            repo.updateVersion(serverId)
+            events.send("Версия обновлена")
+        }
     }
 
     fun onTogglePinned() {
-        viewModelScope.launch { repo.togglePinned(serverId) }
+        viewModelScope.launch {
+            repo.togglePinned(serverId)
+            events.send("Закрепление изменено")
+        }
     }
 
     fun onTransferLoad() {
         val targetId = uiState.value.transferTarget?.id ?: return
-        viewModelScope.launch { repo.transferLoad(fromId = serverId, toId = targetId) }
+        viewModelScope.launch {
+            val moved = repo.transferLoad(serverId, targetId)
+            events.send(if (moved) "Нагрузка перенесена" else "Перенос недоступен")
+        }
     }
 
     fun onReset() {
         viewModelScope.launch {
             repo.reset(serverId)
-            nameDraft.value = uiState.value.server?.name.orEmpty()
+            nameDraft.value = null
+            events.send("Сервер сброшен")
         }
+    }
+
+    fun cancelWeather() {
+        loadJob?.cancel()
     }
 
     fun onReloadWeather() {

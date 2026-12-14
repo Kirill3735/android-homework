@@ -79,6 +79,23 @@ class ServerDatabaseTest {
     }
 
     @Test
+    fun summaryAndFilteredSearchFollowChanges() = runBlocking {
+        withRepository { repo ->
+            val summary = repo.observeSummary()
+            val before = summary.first()
+            repo.togglePinned(1)
+            assertEquals(before.pinned + 1, summary.first().pinned)
+            repo.rename(1, "Test-node")
+            val matches = repo.observeServers(null, true, ServerSort.NAME_ASC, "test-N")
+            assertEquals(1, matches.first().single().id)
+            repo.remove(1)
+            assertTrue(matches.first().isEmpty())
+            assertNull(repo.observeServer(1).first())
+            assertEquals(before.total - 1, summary.first().total)
+        }
+    }
+
+    @Test
     fun migrateFromV1() = runBlocking { checkMigration(1) }
 
     @Test

@@ -32,12 +32,23 @@ class RoomServerRepository @Inject constructor(
     private val dao: ServerDao,
 ) : ServerRepository {
 
+    override fun checkExternalWrites() {
+        db.invalidationTracker.refreshAsync()
+    }
+
+    override fun observeSummary() = dao.observeSummary()
+
+    override fun observeAllWeather() = dao.observeAllWeather().map { rows ->
+        rows.associate { DataCenter.valueOf(it.dataCenter) to it.toModel() }
+    }
+
     override fun observeServers(
         status: ServerStatus?,
         onlyPinned: Boolean,
         sort: ServerSort,
+        search: String,
     ): Flow<List<Server>> = dao
-        .observeServers(status = status?.name, onlyPinned = onlyPinned, sortBy = sort.name)
+        .observeServers(status = status?.name, onlyPinned = onlyPinned, sortBy = sort.name, search = search)
         .map { list -> list.map { it.toModel() } }
 
     override fun observeServer(id: Int): Flow<Server?> =
@@ -92,7 +103,10 @@ class RoomServerRepository @Inject constructor(
 
     override suspend fun refreshWeather(dataCenter: DataCenter) {
         val temp = try {
-            retryIO { api.currentWeather(dataCenter.latitude, dataCenter.longitude) }
+            retryIO {
+                Log.i("ServerSync", "request ${dataCenter.name}")
+                api.currentWeather(dataCenter.latitude, dataCenter.longitude)
+            }
                 .current.temperature
         } catch (e: CancellationException) {
             throw e

@@ -4,15 +4,27 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.Query
 import androidx.room3.Upsert
+import com.example.serversimulator.model.ServerSummary
 import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface ServerDao {
 
+    @Query("""
+        SELECT COUNT(*) AS total,
+            COUNT(CASE WHEN status = 'RUNNING' THEN 1 END) AS running,
+            COUNT(CASE WHEN isPinned = 1 THEN 1 END) AS pinned
+        FROM servers
+    """)
+    fun observeSummary(): Flow<ServerSummary>
+
+    @Query("SELECT * FROM weather_cache")
+    fun observeAllWeather(): Flow<List<WeatherCacheEntity>>
+
     @Query(
         """
         SELECT * FROM servers
-        WHERE (:status IS NULL OR status = :status)
+        WHERE instr(lower(name), lower(:search)) > 0 AND (:status IS NULL OR status = :status)
           AND (:onlyPinned = 0 OR isPinned = 1)
         ORDER BY
           CASE WHEN :sortBy = 'TEMP_DESC' THEN temperature END DESC,
@@ -25,6 +37,7 @@ interface ServerDao {
         status: String?,
         onlyPinned: Boolean,
         sortBy: String,
+        search: String,
     ): Flow<List<ServerEntity>>
 
     @Query("SELECT * FROM servers WHERE id = :id")
